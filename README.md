@@ -202,11 +202,6 @@ Planned work includes an independently reviewed column-pair dataset, a supervise
 
 The [detailed roadmap](docs/FUTURE_WORK.md) explains proposed experiments, completion criteria, and research questions. Planned features are separate from the capabilities shipped in this demo.
 
-## Project context
-
-Columnwise is an independent portfolio project owned by **Sawera Mushtaq**, developed with AI coding assistance. This repository demonstrates a working data integration workflow and research groundwork. A custom trained model and independently validated performance study are future work.
-
-The project explores schema alignment, data validation, reproducible transformations, provenance, and human review. It has no affiliation with the DEAI programme.
 
 ## References and acknowledgements
 
