@@ -27,8 +27,8 @@ For duplicate removal, try **“Keep the first record for each Customer ID.”**
 Requires Node.js 22+ and pnpm.
 
 ```sh
-git clone https://github.com/pythonworl/columnwise.git
-cd columnwise
+git clone https://github.com/pythonworl/rowcraft.git
+cd rowcraft
 pnpm install --frozen-lockfile
 pnpm dev
 ```
