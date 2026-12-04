@@ -1,74 +1,30 @@
-# Columnwise
+# Rowcraft
 
-### Smart spreadsheet integration with reviewable column matching
+**Clean and combine spreadsheets, with changes you can review before applying.**
 
-Columnwise is a browser-based TypeScript application that brings two differently structured spreadsheets into one consistent Excel workbook. It suggests column matches, asks the user to review decisions, preserves the source of each record, and documents the transformations applied during an import.
+Rowcraft is a React and TypeScript application for CSV and Excel files. Describe a cleanup task in plain language, inspect the assistant’s proposed rule and highlighted changes, then approve or revise it. Cloudflare Workers AI interprets requests; deterministic browser code performs the actual data operations.
 
-**Status** — Working demo with a deterministic baseline matcher. A custom trained model is planned. File contents are processed in the browser. This source-code repository has no automatic deployment workflow.
+![Rowcraft workspace with the spreadsheet and data assistant side by side](docs/screenshots/rowcraft-workspace.jpg)
 
-[Quick start](#quick-start) · [Demo walkthrough](#demo-walkthrough) · [Architecture](#architecture) · [Evaluation](#evaluation) · [Future work](docs/FUTURE_WORK.md)
+## What it does
 
-## The problem
+- **Clean data:** remove duplicates by a chosen column, keep the first or last occurrence, and fill blank cells with a literal replacement.
+- **Preview and revise:** inspect affected rows and before/after values, edit the rule, explicitly approve changes, and undo applied operations.
+- **Combine files:** align columns across two spreadsheets using editable matching suggestions, append their records, and optionally trim whitespace or normalize dates.
+- **Import and export:** open CSV or XLSX files, select Excel worksheets, and download an Excel workbook with data and a processing report. Combined exports also include source lineage and review issues.
+- **Choose the interpreter:** use Cloudflare’s `@cf/openai/gpt-oss-120b`, an optional OpenAI development backend, or an explicit offline Local rules mode.
 
-Two teams can describe the same information in different ways. One registration file might use `Student ID`, `Full Name`, and `Date of Birth`, while another uses `Registration No`, `Student Name`, and `DOB`. Combining the files requires identifying equivalent fields, interpreting dates, preserving identifiers, and accounting for fields present in only one source.
+## A quick example
 
-Columnwise makes these decisions visible and reviewable. It is a compact data engineering project with a complete path from file ingestion to a traceable output, and a foundation for research into learned schema matching.
+Ask **“Put Unknown wherever City is empty.”** Rowcraft previews the two missing cities in the bundled customer sample. Review the replacement, check the approval box, and select **Apply changes**. Existing city values stay intact; **Undo** restores the previous table.
 
-## Project at a glance
+![Live AI preview showing highlighted missing-city replacements and editable review controls](docs/screenshots/rowcraft-preview.jpg)
 
-| Area | Current implementation |
-| --- | --- |
-| Inputs | Two UTF-8 CSV files or selected worksheets from `.xlsx` workbooks |
-| Operation | Append records after aligning their columns |
-| Matching | Normalized headings, an explicit synonym dictionary, and inferred value types |
-| Review | Editable assignments and approval before combining |
-| Transformations | Optional whitespace cleanup and explicit date conversion |
-| Output | Excel workbook with data, processing report, and review issues |
-| Record lineage | Source-file field on each output record |
-| Research groundwork | Replaceable matcher contract, regression tests, smoke evaluation, and optional feedback export |
-| Runtime | React, TypeScript, Vite, and a browser Web Worker |
+For duplicate removal, try **“Keep the first record for each Customer ID.”** Ambiguous requests can trigger a clarification question. The model supports one cleanup operation at a time and cannot execute code or directly edit the spreadsheet.
 
-## Demo walkthrough
+## Run locally
 
-All sample people and email addresses are fictional. The screenshots show the actual application using its bundled sample data.
-
-### 1. Add and inspect two files
-
-Choose two files or select **Try sample data**. File A supplies the output column names. Excel workbooks support worksheet selection. The preview shows values before transformations.
-
-![Two registration files loaded into Columnwise with a preview of File A](docs/screenshots/01-upload.png)
-
-### 2. Review matches and formatting
-
-| File A | Suggested File B match |
-| --- | --- |
-| Student ID | Registration No |
-| Full Name | Student Name |
-| Date of Birth | DOB |
-| Email | Email Address |
-| City | Town |
-
-`Programme` appears only in File B. Keeping unmatched columns adds it to the output and leaves it blank for File A records. Users can change assignments or leave columns unmatched. Each File B column can be assigned at most once. Reasons and example values accompany suggestions.
-
-For the sample, choose **Year / Month / Day** for File A and **Day / Month / Year** for File B. Optionally enable whitespace trimming. Approve the settings before generating the preview.
-
-![Column mapping review with suggestions, examples, and date interpretation controls](docs/screenshots/02-review.png)
-
-### 3. Inspect the result and download Excel
-
-The sample produces **8 records and 7 columns**, including `Programme` and source-file lineage. The invalid date `29/02/2003` remains unchanged and is listed for review.
-
-![Combined table with eight records, a date issue notice, and Excel export](docs/screenshots/03-export.png)
-
-| Output worksheet | Contents |
-| --- | --- |
-| `Combined data` | Aligned records and source-file lineage |
-| `Processing report` | Input names and sheets, row counts, approved mappings, settings, and warnings |
-| `Review issues` | Original values that could not be converted as requested |
-
-## Quick start
-
-Use Node.js 22 or later and pnpm. The committed lockfile records installed versions. The tested package manager is pnpm 11.25.0.
+Requires Node.js 22+ and pnpm.
 
 ```sh
 git clone https://github.com/pythonworl/columnwise.git
@@ -77,138 +33,43 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the URL printed by Vite, usually `http://127.0.0.1:5173/`, and select **Try sample data**. No API key, cloud account, database, or model download is required to use the demo.
+Open the Vite URL. Select **Settings → Local rules** to use cleanup without credentials; the Combine files workspace also works locally. Local commands include `Remove duplicates by Customer ID` and `Fill missing City with Unknown`.
 
-### Build and preview
+For the full Cloudflare AI experience:
+
+1. Set your Cloudflare account ID in `wrangler.jsonc`; the account needs Workers AI access.
+2. Run `pnpm exec wrangler login`.
+3. Run `pnpm dev:cloudflare` and open `http://127.0.0.1:8787/`.
+
+The `AI` binding uses remote inference, including during local development, and counts toward your Cloudflare usage. Alternatively, copy `.env.example` to `.env.local`, set `OPENAI_API_KEY`, and restart `pnpm dev`. Keep credentials server-side. `pnpm preview` serves the static build without an AI endpoint.
+
+## How it works
+
+```text
+Request + column headings → server-side LLM → validated intent
+                                              ↓
+Spreadsheet in browser → editable preview → approval → apply / undo → Excel
+```
+
+The server sends column headings, the request, and bounded clarification history to the provider. Spreadsheet rows and filenames are excluded; anything typed into the request is shared. Files and undo snapshots stay in browser memory, and reloading clears the session. There is no database.
+
+**Stack:** React 19, TypeScript, Vite, Cloudflare Workers AI, Web Workers, Papa Parse, SheetJS, and Lucide icons.
+
+## Validation and scope
 
 ```sh
-pnpm build
-pnpm preview
+pnpm test          # Core and API regression tests
+pnpm evaluate      # Hand-authored column-matching fixtures
+pnpm build         # TypeScript check and production bundle
+pnpm test:live-ai  # Optional: eight real model smoke cases; requires the AI server
 ```
 
-The production build is written to `dist/` and can be served as a static application. `wrangler.jsonc` is included for a possible later Cloudflare deployment. Local builds and GitHub commits do not deploy it.
+Recorded [live AI results](docs/live-ai-results.json) cover eight scenarios, including clarification and unsupported requests. These are smoke checks, not a guarantee of general model reliability. No user study has been conducted.
 
-## Architecture
+Imports are limited to 5 MB, 50,000 rows, and 150 columns. The cleanup grid displays up to 100 rows while operations affect the full table. Exports preserve values rather than original formatting, formulas, or macros. Cleanup supports literal fills and exact-key deduplication; it does not infer missing facts or join tables by a key.
 
-```mermaid
-flowchart LR
-    A[CSV or XLSX files] --> B[React review interface]
-    B --> C[Browser Web Worker]
-    C --> D[Parse and validate]
-    D --> E[Profile columns]
-    E --> F[Baseline matcher]
-    F --> G[User-reviewed mapping]
-    G --> H[Approved transformations]
-    H --> I[Append aligned records]
-    I --> J[Excel workbook]
-    G --> K[Optional feedback export]
-```
+## Research inspiration
 
-Parsing, matching, combining, and workbook generation run in a browser Web Worker to keep processing off the main UI thread. Imported records remain in session memory.
+The preview-and-revise workflow draws on research into LLM software assistance and guided copilots by Khurana and colleagues with Parmit Chilana: [IUI 2024](https://arxiv.org/abs/2402.08030) and [CHI 2025](https://arxiv.org/abs/2504.15549). This is an independent portfolio prototype, with no affiliation to the authors or SFU and no claim of validated usability improvement. See the [design rationale](docs/PREVIEW_BEFORE_APPLY.md) for details.
 
-| Component | Responsibility |
-| --- | --- |
-| `src/App.tsx` | Uploads, previews, mapping controls, approval, downloads |
-| `src/worker-client.ts` | Request/response coordination |
-| `src/processing.worker.ts` | Background processing operations |
-| `src/core/files.ts` | Parsing, validation, XLSX export |
-| `src/core/matcher.ts` | Column profiles and baseline matching |
-| `src/core/merge.ts` | Transformations, append, lineage, reporting |
-| `src/core/model.ts` | Shared types and `ColumnMatcher` contract |
-| `src/demo.ts` | Fictional inputs with deliberate data-quality issues |
-| `src/core/core.test.ts` | Regression tests |
-| `scripts/evaluate.ts` | Smoke evaluation of matching decisions |
-
-### Technology choices
-
-- **React and TypeScript** provide typed UI state and processing contracts.
-- **Vite** provides development and production builds.
-- **Papa Parse** reads CSV files.
-- **SheetJS Community Edition** handles Excel import and export.
-- **Browser Web Workers** run background processing.
-- **Lucide** supplies interface icons.
-- **Node's test runner and tsx** execute TypeScript tests and evaluation.
-
-## How the baseline works
-
-The `heading-profile-v1` matcher uses inspectable rules.
-
-1. Normalize capitalization, camel case, separators, and whitespace.
-2. Score exact normalized names and explicit aliases such as `DOB` and `Date of Birth`.
-3. For other headings, calculate shared-word overlap.
-4. Adjust scores for agreement or disagreement between detected types.
-5. Consider candidates in score order, propose one-to-one assignments above the threshold, and leave close alternatives unassigned.
-
-Profiles contain inferred type, missing-value count, uniqueness ratio, and example values. Type detection examines up to 500 nonempty values. The current score uses detected type agreement. Missingness, uniqueness, and examples support review and future feature development.
-
-Scores are heuristic similarities, not calibrated probabilities. The synonym dictionary has limited coverage. Human review is required before combining files.
-
-## Data handling and limits
-
-| Case | Behavior |
-| --- | --- |
-| Leading-zero IDs | Retained as strings |
-| CSV encoding | UTF-8 |
-| Blank or duplicate headings | Rejected with an explanation |
-| Fully empty rows | Skipped |
-| Duplicate records | Retained |
-| Unmatched File A column | Kept, with blanks for File B records |
-| Unmatched File B column | Kept by default or excluded explicitly |
-| Conflicting output headings | Disambiguated for added columns |
-| Dates | Preserved by default, conversion is opt-in |
-| Invalid conversion | Original retained and issue recorded |
-| XLSX formulas | Saved results imported without recalculation |
-| Merged XLSX cells | Top-left values imported with a warning |
-| Output | Values exported, source formatting/formulas/macros are not carried over |
-| File size | Up to 5 MB per input |
-| Table size | Up to 50,000 data rows and 150 columns per input |
-
-Date conversion handles numeric slash/dash dates with four-digit years. Each source should use a consistent date order. Combining currently appends rows after alignment. Joining by key is future work. Practical capacity depends on browser memory and device performance. Large-scale performance has not been benchmarked.
-
-## Privacy and feedback
-
-The application does not upload imported files, persist records, or automatically collect feedback. Reloading clears the import. Google Fonts may be requested for typography.
-
-Users can explicitly download JSON feedback containing column headings, aggregate profiles, baseline scores, and reviewed decisions. It excludes raw cell values, examples, and filenames. Headings can themselves contain sensitive information, so review exports before sharing.
-
-Feedback is candidate training data. An unmatched assignment can reflect uncertainty or an intentional omission, so negative labels require review before research use.
-
-## Evaluation
-
-```sh
-pnpm test
-pnpm evaluate
-pnpm build
-```
-
-Eight regression tests cover:
-
-- Leading-zero IDs and quoted delimiters.
-- Duplicate headings and inconsistent row widths.
-- Synonyms and ambiguous suggestions.
-- Record retention, unmatched columns, and lineage.
-- Explicit date conversion, trimming, and invalid-date preservation.
-- Duplicate assignments and output-heading collisions.
-- Excel round-trip export and literal formula-like text.
-- Worksheet selection and formatted identifiers.
-
-The smoke evaluation covers **11 decisions across five hand-authored fixtures**. The current baseline produces 11/11 expected decisions. These fixtures are closely related to the rules and test intended behavior. They do not establish accuracy on unfamiliar real-world tables.
-
-The browser walkthrough was exercised through sample loading, matching, approval, conversion, Excel download, and feedback download. The downloaded workbook was checked for eight records, preserved IDs, normalized valid dates, and one retained invalid-date issue.
-
-## Future work
-
-Planned work includes an independently reviewed column-pair dataset, a supervised matcher, comparisons against simpler baselines, held-out table-family evaluation, mapping templates, more than two input files, and explicit joins by key.
-
-The [detailed roadmap](docs/FUTURE_WORK.md) explains proposed experiments, completion criteria, and research questions. Planned features are separate from the capabilities shipped in this demo.
-
-
-## References and acknowledgements
-
-- [Papa Parse](https://www.papaparse.com/docs)
-- [SheetJS Community Edition](https://docs.sheetjs.com/)
-- [Vite](https://vite.dev/guide/)
-- [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
-- [GitTables](https://gittables.github.io/) is a potential future table-understanding resource. Its column-type benchmark would need further annotation for pair matching.
-
-Third-party dependencies retain their respective licences. Screenshots show the fictional sample records included in the repository.
+Screenshots use the bundled synthetic sample data. Third-party dependencies retain their respective licences.

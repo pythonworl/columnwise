@@ -6,6 +6,45 @@ import { baselineMatcher } from "./matcher";
 import { mergeTables } from "./merge";
 import { demoTables } from "../demo";
 import type { Table } from "./model";
+import { cleanupDemo, parseRequest, planCleanup } from "./cleanup";
+
+test("cleanup preview is immutable and protects distinct IDs and blank keys", () => {
+  const before = JSON.stringify(cleanupDemo);
+  const plan = planCleanup(cleanupDemo, { kind: "deduplicate", column: 0, keep: "first" });
+  assert.deepEqual(plan.removed, [2]);
+  assert.equal(plan.rows.length, 7);
+  assert.equal(plan.rows.filter(row => row[1] === "Sara Khan").length, 2);
+  assert.equal(plan.rows.filter(row => !row[0]).length, 2);
+  assert.equal(JSON.stringify(cleanupDemo), before);
+  plan.rows[0][0] = "changed";
+  assert.equal(cleanupDemo.rows[0][0], "001");
+});
+
+test("revising duplicate key or retention changes the proposed rows", () => {
+  assert.deepEqual(planCleanup(cleanupDemo, { kind: "deduplicate", column: 1, keep: "first" }).removed, [2, 3]);
+  assert.deepEqual(planCleanup(cleanupDemo, { kind: "deduplicate", column: 0, keep: "last" }).removed, [0]);
+  const table = csv("ID,Value\n001,A\n01,B\n001 ,C\n001,D\n");
+  assert.deepEqual(planCleanup(table, { kind: "deduplicate", column: 0, keep: "first" }).removed, [3]);
+});
+
+test("fill changes only missing cells and repeated application is a no-op", () => {
+  const rule = { kind: "fill", column: 2, value: "Unknown" } as const;
+  const plan = planCleanup(cleanupDemo, rule);
+  assert.deepEqual(plan.changes.map(c => c.row), [1, 4]);
+  assert.equal(plan.rows[0][2], "Gilgit");
+  assert.equal(plan.rows.length, cleanupDemo.rows.length);
+  assert.equal(planCleanup({ ...cleanupDemo, rows: plan.rows }, rule).changes.length, 0);
+  assert.throws(() => planCleanup(cleanupDemo, { ...rule, value: " " }), /nonempty/);
+  assert.throws(() => planCleanup(cleanupDemo, { ...rule, column: -1 }), /valid column/);
+});
+
+test("bounded requests require an explicit valid column and reject unsupported commands", () => {
+  assert.deepEqual(parseRequest("Remove duplicates by Customer ID", cleanupDemo.headers), { kind: "deduplicate", column: 0, keep: "first" });
+  assert.deepEqual(parseRequest('Fill missing City with "Unknown"', cleanupDemo.headers), { kind: "fill", column: 2, value: "Unknown" });
+  assert.throws(() => parseRequest("Remove duplicates", cleanupDemo.headers), /explicitly/);
+  assert.throws(() => parseRequest("Remove duplicates by Age", cleanupDemo.headers), /not found/);
+  assert.throws(() => parseRequest("Delete everything", cleanupDemo.headers), /Only one/);
+});
 
 const settings = {
   keepUnmatched: true,

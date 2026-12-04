@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Columns3,
   FileSpreadsheet,
   Upload,
   ShieldCheck,
@@ -12,6 +11,7 @@ import {
   AlertTriangle,
   Layers,
   LoaderCircle,
+  BookOpen,
 } from "lucide-react";
 import type {
   DateOrder,
@@ -22,6 +22,8 @@ import type {
 } from "./core/model";
 import { processData } from "./worker-client";
 import { demoTables } from "./demo";
+import CleanupWorkspace from "./CleanupWorkspace";
+import Documentation from "./Documentation";
 
 type Source = { table: Table; sheets: string[]; file?: File };
 const defaults: MergeOptions = {
@@ -72,6 +74,8 @@ function DataPreview({
 }
 
 export default function App() {
+  const [showDocs, setShowDocs] = useState(false);
+  const [workspace, setWorkspace] = useState<"import" | "cleanup">("cleanup");
   const [sources, setSources] = useState<[Source | null, Source | null]>([
     null,
     null,
@@ -186,7 +190,7 @@ export default function App() {
         null,
         2,
       ),
-      "columnwise-feedback.json",
+      "rowcraft-feedback.json",
       "application/json",
     );
   }
@@ -202,37 +206,30 @@ export default function App() {
       <header className="topbar">
         <a href="./" className="brand">
           <span className="brand-icon">
-            <Columns3 size={22} />
+            <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect x="6" y="6" width="5" height="20" rx="2" fill="currentColor" />
+              <path d="M14 8.5H21.5C24 8.5 25.5 10 25.5 12.5C25.5 15 24 16.5 21.5 16.5H14" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+              <path d="M16 21L24 26" stroke="#70B5FF" strokeWidth="5" strokeLinecap="round" />
+            </svg>
           </span>
-          columnwise<span className="demo-badge">DEMO</span>
+          rowcraft
         </a>
-        <span className="privacy">
-          <ShieldCheck size={16} /> Files stay in your browser
-        </span>
+        <div className="cw-topbar-right"><span className="privacy"><ShieldCheck size={14} /> Local data</span><button className="cw-text-button" onClick={() => setShowDocs(true)}><BookOpen size={15}/>Documentation</button></div>
       </header>
       <main>
+        <nav className="workspace-switch" aria-label="Workspace">
+          <button className={workspace === "cleanup" ? "selected" : ""} aria-pressed={workspace === "cleanup"} onClick={() => setWorkspace("cleanup")}>Clean data</button>
+          <button className={workspace === "import" ? "selected" : ""} aria-pressed={workspace === "import"} onClick={() => setWorkspace("import")}>Combine files</button>
+        </nav>
+        <div hidden={workspace !== "cleanup"}><CleanupWorkspace imported={merged ? { name: "Combined table", sheet: "Combined data", headers: merged.headers, rows: merged.rows, warnings: [] } : undefined} /></div>
+        {workspace === "import" && <>
         <section className="intro">
           <div>
-            <div className="eyebrow">SMART CSV IMPORTER</div>
-            <h1>
-              Different spreadsheets.
-              <br />
-              <span>One consistent table.</span>
-            </h1>
+            <h1>Combine files</h1>
             <p>
               Match your columns, review the details, and bring your data
               together.
             </p>
-          </div>
-          <div className="intro-note">
-            <Layers size={22} />
-            <div>
-              <strong>A little structure goes a long way.</strong>
-              <p>
-                Append rows from two files with a mapping
-                <br className="desktop" /> you can see and control.
-              </p>
-            </div>
           </div>
         </section>
         <nav className="steps" aria-label="Import progress">
@@ -673,7 +670,7 @@ export default function App() {
                       });
                       download(
                         bytes,
-                        "columnwise-combined.xlsx",
+                        "rowcraft-combined.xlsx",
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                       );
                     })
@@ -734,11 +731,13 @@ export default function App() {
             </>
           )}
         </fieldset>
+        </>}
         <footer>
-          <span>Columnwise · A data integration workbench</span>
-          <span>Browser-local processing · Baseline matcher v1</span>
+          <span>Rowcraft · Spreadsheet workspace</span>
+          <button className="cw-text-button" onClick={() => setShowDocs(true)}>Help & documentation</button>
         </footer>
       </main>
+      {showDocs && <Documentation onClose={() => setShowDocs(false)}/>}
     </>
   );
 }

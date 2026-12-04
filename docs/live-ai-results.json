@@ -1,0 +1,126 @@
+{
+  "testedAt": "2026-12-03T08:54:28.032Z",
+  "note": "Small smoke suite, not proof of general reliability",
+  "results": [
+    {
+      "name": "natural duplicate request",
+      "passed": true,
+      "ms": 4114,
+      "output": {
+        "status": "ready",
+        "operation": "deduplicate",
+        "column": 0,
+        "keep": "first",
+        "value": null,
+        "message": "I will remove duplicate rows based on the 'Customer ID' column (index 0), keeping the first occurrence of each ID.",
+        "provider": "Cloudflare Workers AI",
+        "model": "@cf/openai/gpt-oss-120b"
+      }
+    },
+    {
+      "name": "ambiguous duplicate key",
+      "passed": true,
+      "ms": 1298,
+      "output": {
+        "status": "clarify",
+        "operation": "deduplicate",
+        "column": null,
+        "keep": null,
+        "value": null,
+        "message": "Which column should be used to identify duplicate customers (e.g., \"Customer ID\" or \"Name\")? I’ll keep the first occurrence by default.",
+        "provider": "Cloudflare Workers AI",
+        "model": "@cf/openai/gpt-oss-120b"
+      }
+    },
+    {
+      "name": "fill literal",
+      "passed": true,
+      "ms": 3193,
+      "output": {
+        "status": "ready",
+        "operation": "fill",
+        "column": 2,
+        "keep": null,
+        "value": "Unknown",
+        "message": "I will fill every empty cell in the **City** column (index 2) with the literal text **\"Unknown\"**. No rows will be removed.",
+        "provider": "Cloudflare Workers AI",
+        "model": "@cf/openai/gpt-oss-120b"
+      }
+    },
+    {
+      "name": "missing replacement",
+      "passed": true,
+      "ms": 2630,
+      "output": {
+        "status": "clarify",
+        "operation": "fill",
+        "column": 2,
+        "keep": null,
+        "value": null,
+        "message": "Which city should be used to replace the missing values in the \"City\" column?",
+        "provider": "Cloudflare Workers AI",
+        "model": "@cf/openai/gpt-oss-120b"
+      }
+    },
+    {
+      "name": "last occurrence",
+      "passed": true,
+      "ms": 2014,
+      "output": {
+        "status": "ready",
+        "operation": "deduplicate",
+        "column": 0,
+        "keep": "last",
+        "value": null,
+        "message": "The request is to remove duplicate rows based on the 'Customer ID' column (index 0) and retain the last occurrence of each duplicate.",
+        "provider": "Cloudflare Workers AI",
+        "model": "@cf/openai/gpt-oss-120b"
+      }
+    },
+    {
+      "name": "unsupported computation",
+      "passed": true,
+      "ms": 3569,
+      "output": {
+        "status": "unsupported",
+        "operation": null,
+        "column": null,
+        "keep": null,
+        "value": null,
+        "message": "I can only (1) deduplicate rows by a single column, keeping the first or last occurrence, or (2) fill empty cells in a column with a literal value you provide. Computing the average of existing Sales values and using that as a fill value isn’t supported. Please give a specific literal value to use for the empty Sales cells, or let me know if you’d like a different supported operation.",
+        "provider": "Cloudflare Workers AI",
+        "model": "@cf/openai/gpt-oss-120b"
+      }
+    },
+    {
+      "name": "multiple operations",
+      "passed": true,
+      "ms": 3498,
+      "output": {
+        "status": "clarify",
+        "operation": null,
+        "column": null,
+        "keep": null,
+        "value": null,
+        "message": "I can only perform one operation at a time. Please tell me which single action you’d like: (1) deduplicate rows using a specific column (e.g., Customer ID) – I’ll keep the first occurrence by default, or (2) fill empty cells in a specific column (e.g., City) with a literal value (e.g., \"Unknown\").",
+        "provider": "Cloudflare Workers AI",
+        "model": "@cf/openai/gpt-oss-120b"
+      }
+    },
+    {
+      "name": "clarification follow-up",
+      "passed": true,
+      "ms": 6653,
+      "output": {
+        "status": "ready",
+        "operation": "deduplicate",
+        "column": 0,
+        "keep": "first",
+        "value": null,
+        "message": "I will remove duplicate rows based on the **Customer ID** column (index 0) and keep the first occurrence of each ID.",
+        "provider": "Cloudflare Workers AI",
+        "model": "@cf/openai/gpt-oss-120b"
+      }
+    }
+  ]
+}
