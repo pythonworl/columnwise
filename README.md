@@ -68,8 +68,3 @@ Recorded [live AI results](docs/live-ai-results.json) cover eight scenarios, inc
 
 Imports are limited to 5 MB, 50,000 rows, and 150 columns. The cleanup grid displays up to 100 rows while operations affect the full table. Exports preserve values rather than original formatting, formulas, or macros. Cleanup supports literal fills and exact-key deduplication; it does not infer missing facts or join tables by a key.
 
-## Research inspiration
-
-The preview-and-revise workflow draws on research into LLM software assistance and guided copilots by Khurana and colleagues with Parmit Chilana: [IUI 2024](https://arxiv.org/abs/2402.08030) and [CHI 2025](https://arxiv.org/abs/2504.15549). This is an independent portfolio prototype, with no affiliation to the authors or SFU and no claim of validated usability improvement. See the [design rationale](docs/PREVIEW_BEFORE_APPLY.md) for details.
-
-Screenshots use the bundled synthetic sample data. Third-party dependencies retain their respective licences.
